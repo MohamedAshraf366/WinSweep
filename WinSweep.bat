@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "SELF=%~f0"
-set "VERSION=1.6"
+set "VERSION=1.7"
 title WinSweep v%VERSION%
 color 0a
 
@@ -42,12 +42,12 @@ echo ========================================
 echo.
 echo Scanning what can be cleaned...
 echo.
-powershell -NoProfile -Command "iex (((Get-Content -Raw $env:SELF) -split ('#PS'+'_PREVIEW#'))[1] -split ('#PS'+'_DEEP#'))[0]"
+powershell -NoProfile -Command "iex (((Get-Content -Raw -Encoding UTF8 $env:SELF) -split ('#PS'+'_PREVIEW#'))[1] -split ('#PS'+'_DEEP#'))[0]"
 echo.
 choice /c YN /m "Run deep scan first (you choose what to clean after)"
 if not errorlevel 2 (
     echo Deep scanning unused and duplicate files, this can take a few minutes...
-    powershell -NoProfile -Command "iex (((Get-Content -Raw $env:SELF) -split ('#PS'+'_DEEP#'))[1] -split ('#PS'+'_START#'))[0]"
+    powershell -NoProfile -Command "iex (((Get-Content -Raw -Encoding UTF8 $env:SELF) -split ('#PS'+'_DEEP#'))[1] -split ('#PS'+'_START#'))[0]"
     call :log "Deep scan report done."
 )
 echo.
@@ -137,7 +137,7 @@ call :log "Deep cleanup done."
 
 :startup
 echo [9/9] Startup programs...
-powershell -NoProfile -Command "iex ((Get-Content -Raw $env:SELF) -split ('#PS'+'_START#'))[1]"
+powershell -NoProfile -Command "iex ((Get-Content -Raw -Encoding UTF8 $env:SELF) -split ('#PS'+'_START#'))[1]"
 call :log "Startup step done."
 
 :done
@@ -356,13 +356,13 @@ footer a:hover{border-color:#f59e0b;color:#f59e0b}
 footer svg{width:16px;height:16px;flex:0 0 auto}
 @media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.path{display:none}h1{font-size:28px}}
 </style></head><body><div class="wrap">
-<h1>🧹 WinSweep Deep Scan</h1>
-<p class="sub">Generated $(Get-Date -Format 'yyyy-MM-dd HH:mm') · Desktop and installed programs excluded · Red items are never deleted</p>
+<h1>WinSweep Deep Scan</h1>
+<p class="sub">Generated $(Get-Date -Format 'yyyy-MM-dd HH:mm') &middot; Desktop and installed programs excluded &middot; Red items are never deleted</p>
 <div class="cards">
-<div class="card"><div class="label">🟢 Safe to clean</div><div class="value">$(Fmt $greenTotal)</div>$(Bar $greenTotal '#34d399')</div>
-<div class="card"><div class="label">🟡 Check first</div><div class="value">$(Fmt $yellowTotal)</div>$(Bar $yellowTotal '#fbbf24')</div>
-<div class="card"><div class="label">🔵 Duplicate waste</div><div class="value">$(Fmt $dupWasted)</div>$(Bar $dupWasted '#60a5fa')</div>
-<div class="card"><div class="label">🔴 Never delete</div><div class="value">$(Fmt $redTotal)</div>$(Bar $redTotal '#f87171')</div>
+<div class="card"><div class="label"><span class="dot g"></span> Safe to clean</div><div class="value">$(Fmt $greenTotal)</div>$(Bar $greenTotal '#34d399')</div>
+<div class="card"><div class="label"><span class="dot y"></span> Check first</div><div class="value">$(Fmt $yellowTotal)</div>$(Bar $yellowTotal '#fbbf24')</div>
+<div class="card"><div class="label"><span class="dot b"></span> Duplicate waste</div><div class="value">$(Fmt $dupWasted)</div>$(Bar $dupWasted '#60a5fa')</div>
+<div class="card"><div class="label"><span class="dot r"></span> Never delete</div><div class="value">$(Fmt $redTotal)</div>$(Bar $redTotal '#f87171')</div>
 </div>
 <section><h2><span class="dot g"></span>Safe to clean</h2><p class="hint">Cache and logs. They rebuild themselves when needed.</p>
 <table><colgroup><col style='width:75%'><col style='width:25%'></colgroup><tr><th>Category</th><th class="num">Size</th></tr>
@@ -377,7 +377,7 @@ $(if ($largeOld.Count) { & $rows $largeOld } else { $empty })</table></section>
 <table><colgroup><col style='width:34%'><col style='width:34%'><col style='width:14%'><col style='width:18%'></colgroup><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>Last modified</th></tr>
 $(if ($installers.Count) { & $rows $installers } else { $empty })</table></section>
 <section><h2><span class="dot b"></span>Duplicate files</h2><p class="hint">Identical content by SHA-256 hash. Wasted space: <b>$(Fmt $dupWasted)</b></p>
-$(if ($dupGroups.Count) { ($dupGroups | ForEach-Object { "<p><b>$(Fmt $_.Size) × $($_.Count)</b> (wasted $(Fmt $_.Wasted))<br><span class='path'>" + (($_.Paths | ForEach-Object { Esc $_ }) -join '<br>') + '</span></p>' }) -join "`n" } else { "<p class='empty'>No duplicates found. Nice and clean.</p>" })</section>
+$(if ($dupGroups.Count) { ($dupGroups | ForEach-Object { "<p><b>$(Fmt $_.Size) &times; $($_.Count)</b> (wasted $(Fmt $_.Wasted))<br><span class='path'>" + (($_.Paths | ForEach-Object { Esc $_ }) -join '<br>') + '</span></p>' }) -join "`n" } else { "<p class='empty'>No duplicates found. Nice and clean.</p>" })</section>
 <section><h2><span class="dot r"></span>Never delete from here</h2><p class="hint">System files and drivers. Shown so you know where the space is, never touched.</p>
 <table><colgroup><col style='width:75%'><col style='width:25%'></colgroup><tr><th>Item</th><th class="num">Size</th></tr>
 $(($red.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td class='num'>$(Fmt $red[$_])</td></tr>" }) -join "`n")</table></section>
