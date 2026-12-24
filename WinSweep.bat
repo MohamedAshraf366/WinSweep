@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "SELF=%~f0"
-set "VERSION=1.1"
+set "VERSION=1.2"
 title WinSweep v%VERSION%
 color 0a
 
@@ -42,7 +42,14 @@ echo ========================================
 echo.
 echo Scanning what can be cleaned...
 echo.
-powershell -NoProfile -Command "iex (((Get-Content -Raw $env:SELF) -split ('#PS'+'_PREVIEW#'))[1] -split ('#PS'+'_START#'))[0]"
+powershell -NoProfile -Command "iex (((Get-Content -Raw $env:SELF) -split ('#PS'+'_PREVIEW#'))[1] -split ('#PS'+'_DEEP#'))[0]"
+echo.
+choice /c YN /m "Run deep scan first (report only, deletes nothing)"
+if not errorlevel 2 (
+    echo Deep scanning unused and duplicate files, this can take a few minutes...
+    powershell -NoProfile -Command "iex (((Get-Content -Raw $env:SELF) -split ('#PS'+'_DEEP#'))[1] -split ('#PS'+'_START#'))[0]"
+    call :log "Deep scan report done."
+)
 echo.
 echo This will delete temporary files and browser cache.
 choice /c YN /m "Start cleaning"
@@ -229,6 +236,102 @@ foreach ($name in $items.Keys) {
 }
 '  {0,-28} {1,10:N1} MB' -f 'TOTAL (before Recycle Bin/deep)', ($total / 1MB)
 Write-Host '  Recycle Bin and deep cleanup are asked about separately.'
+
+#PS_DEEP#
+# Deep scan: report only. Nothing in this block deletes or moves files.
+$ErrorActionPreference = 'SilentlyContinue'
+function Fmt($b) { if (-not $b) { $b = 0 }; if ($b -ge 1GB) { '{0:N2} GB' -f ($b/1GB) } elseif ($b -ge 1MB) { '{0:N1} MB' -f ($b/1MB) } else { '{0:N0} KB' -f ($b/1KB) } }
+function Esc($t) { [System.Net.WebUtility]::HtmlEncode([string]$t) }
+function DirSize($paths) {
+  $t = 0
+  foreach ($p in @($paths)) { if ($p -and (Test-Path -LiteralPath $p)) {
+    $sum = (Get-ChildItem -LiteralPath $p -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+    if ($sum) { $t += $sum } } }
+  return $t
+}
+
+# GREEN: known junk locations (cache/temp/logs/dumps). Safe to clean.
+$green = [ordered]@{
+  'App caches (Teams/Slack/Discord/VS Code)' = DirSize @(
+    "$env:APPDATA\Microsoft\Teams\Cache", "$env:APPDATA\Slack\Cache",
+    "$env:APPDATA\discord\Cache", "$env:APPDATA\Code\Cache", "$env:APPDATA\Code\CachedData")
+  'Developer caches (npm/pip/NuGet/Gradle)' = DirSize @(
+    "$env:LOCALAPPDATA\npm-cache", "$env:LOCALAPPDATA\pip\cache",
+    "$env:USERPROFILE\.nuget\packages", "$env:USERPROFILE\.gradle\caches")
+  'Windows logs (CBS/DISM/Panther)' = DirSize @(
+    "$env:SystemRoot\Logs\CBS", "$env:SystemRoot\Logs\DISM", "$env:SystemRoot\Panther")
+  'Delivery Optimization cache' = DirSize "$env:SystemRoot\SoftwareDistribution\DeliveryOptimization"
+  'Font and icon cache' = DirSize "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
+}
+
+# RED: report only, never delete from here.
+$red = [ordered]@{}
+foreach ($f in @('hiberfil.sys','pagefile.sys','swapfile.sys')) {
+  $item = Get-Item "$env:SystemDrive\$f" -Force -ErrorAction SilentlyContinue
+  if ($item) { $red["$f (system file)"] = $item.Length }
+}
+$red['Windows.old (previous Windows)'] = DirSize "$env:SystemDrive\Windows.old"
+$red['Driver Store (installed drivers)'] = DirSize "$env:SystemRoot\System32\DriverStore\FileRepository"
+$redClean = [ordered]@{}; foreach ($k in @($red.Keys)) { if ($red[$k] -gt 0) { $redClean[$k] = $red[$k] } }; $red = $redClean
+
+# YELLOW: user files only. Desktop and installed programs are excluded.
+$roots = @('Downloads','Documents','Pictures','Videos','Music') |
+  ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { Test-Path -LiteralPath $_ }
+$files = @()
+foreach ($r in $roots) {
+  $files += Get-ChildItem -LiteralPath $r -Recurse -Force -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Length -ge 10MB -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }
+}
+$oldCutoff = (Get-Date).AddDays(-90)
+$largeOld = @($files | Where-Object { $_.Length -ge 50MB -and $_.LastWriteTime -lt $oldCutoff } |
+  Sort-Object Length -Descending | Select-Object -First 50)
+$installers = @($files | Where-Object { $_.Extension -in '.exe','.msi','.iso','.zip','.rar','.7z' -and $_.LastWriteTime -lt $oldCutoff } |
+  Sort-Object Length -Descending | Select-Object -First 50)
+
+# Duplicates: same size first, then SHA-256 hash, so identical content only.
+$dupGroups = @()
+$files | Group-Object Length | Where-Object { $_.Count -gt 1 } | ForEach-Object {
+  $_.Group | ForEach-Object {
+    $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
+    if ($h) { [pscustomobject]@{ Hash=$h; Size=$_.Length; Path=$_.FullName } }
+  }
+} | Group-Object Hash | Where-Object { $_.Count -gt 1 } | ForEach-Object {
+  $size = $_.Group[0].Size
+  $dupGroups += [pscustomobject]@{ Size=$size; Count=$_.Count; Wasted=$size*($_.Count-1); Paths=@($_.Group.Path) }
+}
+$dupGroups = @($dupGroups | Sort-Object Wasted -Descending | Select-Object -First 30)
+$dupWasted = ($dupGroups | Measure-Object Wasted -Sum).Sum; if (-not $dupWasted) { $dupWasted = 0 }
+
+Write-Host ''
+Write-Host '--- Deep scan summary (report only) ---'
+foreach ($k in $green.Keys) { '  [safe]  {0,-42} {1,10}' -f $k, (Fmt $green[$k]) }
+foreach ($k in $red.Keys)   { '  [never] {0,-42} {1,10}' -f $k, (Fmt $red[$k]) }
+'  [check] {0,-42} {1,10}' -f "Large old user files (top $($largeOld.Count))", (Fmt (($largeOld | Measure-Object Length -Sum).Sum))
+'  [check] {0,-42} {1,10}' -f "Old installers/archives (top $($installers.Count))", (Fmt (($installers | Measure-Object Length -Sum).Sum))
+'  [check] {0,-42} {1,10}' -f "Duplicate files wasted space", (Fmt $dupWasted)
+
+$report = Join-Path $env:USERPROFILE 'WinSweep-report.html'
+$rows = { param($items) ($items | ForEach-Object { "<tr><td>$(Esc $_.FullName)</td><td>$(Fmt $_.Length)</td><td>$($_.LastWriteTime.ToString('yyyy-MM-dd'))</td></tr>" }) -join "`n" }
+$html = @"
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>WinSweep Deep Scan</title>
+<style>body{font-family:Segoe UI,Arial;margin:32px;color:#16233a}table{border-collapse:collapse;width:100%;margin:12px 0 28px}td,th{border:1px solid #ccd6e4;padding:6px 10px;text-align:left;font-size:14px}th{background:#eef3fb}.safe{color:#0a7d4f}.check{color:#b26a00}.never{color:#b00020}</style></head><body>
+<h1>WinSweep Deep Scan</h1><p>Report only: nothing was deleted. Desktop and installed programs were excluded.</p>
+<h2 class="safe">Safe to clean</h2><table><tr><th>Category</th><th>Size</th></tr>
+$(($green.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td>$(Fmt $green[$_])</td></tr>" }) -join "`n")</table>
+<h2 class="check">Check first: large old user files</h2><table><tr><th>File</th><th>Size</th><th>Last modified</th></tr>
+$(& $rows $largeOld)</table>
+<h2 class="check">Check first: old installers and archives</h2><table><tr><th>File</th><th>Size</th><th>Last modified</th></tr>
+$(& $rows $installers)</table>
+<h2 class="check">Duplicate files (wasted: $(Fmt $dupWasted))</h2>
+$(($dupGroups | ForEach-Object { "<p><b>$(Fmt $_.Size) x $($_.Count)</b> (wasted $(Fmt $_.Wasted))<br>" + (($_.Paths | ForEach-Object { Esc $_ }) -join '<br>') + '</p>' }) -join "`n")
+<h2 class="never">Never delete from here</h2><table><tr><th>Item</th><th>Size</th></tr>
+$(($red.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td>$(Fmt $red[$_])</td></tr>" }) -join "`n")</table>
+</body></html>
+"@
+Set-Content -LiteralPath $report -Value $html -Encoding UTF8
+Write-Host "  Full report: $report"
+$a = Read-Host 'Open the report now? (Y/N)'
+if ($a -eq 'Y') { Start-Process $report }
 
 #PS_START#
 $running = (Get-Process).ProcessName
