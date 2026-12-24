@@ -13,6 +13,9 @@ Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: do
 - ✅ Optional deep cleanup of old update components (DISM component cleanup)
 - ✅ Lists startup programs that aren't running and lets you choose which to disable
 - ✅ Shows how much disk space you gained
+- ✅ Preview scan: see the size of every category before anything is deleted
+- ✅ Optional restore point before cleaning, and a log file of what was done
+- ✅ Clears thumbnail, icon and DirectX shader cache
 
 ## 🛡️ Built with safety in mind
 
@@ -27,8 +30,8 @@ Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: do
 
 1. Download [`WinSweep.bat`](WinSweep.bat) and save it somewhere safe, like your Desktop (not in a Temp folder).
 2. Double-click it. It will ask for administrator rights — Windows temp files, update downloads and crash dumps need them.
-3. Answer the prompts: start cleaning, empty the Recycle Bin, run deep cleanup, and pick any startup programs to disable.
-4. At the end it reports how much free space you gained.
+3. Review the preview scan, then answer the prompts: start cleaning, create a restore point, empty the Recycle Bin, run deep cleanup, and pick any startup programs to disable.
+4. At the end it reports how much free space you gained and saves a log to `%USERPROFILE%\WinSweep.log`.
 
 > **Tip:** close your browsers before running, so their cache files aren't locked. Anything still in use is simply skipped.
 
@@ -41,6 +44,7 @@ Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: do
 | Browser cache | `Cache`, `Code Cache` and `GPUCache` in every Chrome / Edge / Brave profile; `cache2` in every Firefox profile; Windows `INetCache` |
 | Windows Update | `%SystemRoot%\SoftwareDistribution\Download` plus the Delivery Optimization cache (skipped if a restart is pending) |
 | Error reports & dumps | Windows Error Reporting archive/queue, `%LOCALAPPDATA%\CrashDumps`, `%SystemRoot%\Minidump` |
+| Thumbnail & shader cache | `thumbcache_*.db` / `iconcache_*.db` in Windows Explorer cache, `%LOCALAPPDATA%\D3DSCache` |
 | Recycle Bin | Only if you answer yes |
 | Deep cleanup | `DISM /Online /Cleanup-Image /StartComponentCleanup`, only if you answer yes |
 | Startup programs | Nothing is deleted — selected programs are marked disabled in `StartupApproved`, exactly like Task Manager does |
