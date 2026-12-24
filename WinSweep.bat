@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "SELF=%~f0"
-set "VERSION=1.3"
+set "VERSION=1.4"
 title WinSweep v%VERSION%
 color 0a
 
@@ -279,17 +279,18 @@ $roots = @('Downloads','Documents','Pictures','Videos','Music') |
 $files = @()
 foreach ($r in $roots) {
   $files += Get-ChildItem -LiteralPath $r -Recurse -Force -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Length -ge 10MB -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }
+    Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }
 }
 $oldCutoff = (Get-Date).AddDays(-90)
-$largeOld = @($files | Where-Object { $_.Length -ge 50MB -and $_.LastWriteTime -lt $oldCutoff } |
+$bigFiles = @($files | Where-Object { $_.Length -ge 10MB })
+$largeOld = @($bigFiles | Where-Object { $_.Length -ge 50MB -and $_.LastWriteTime -lt $oldCutoff } |
   Sort-Object Length -Descending | Select-Object -First 50)
-$installers = @($files | Where-Object { $_.Extension -in '.exe','.msi','.iso','.zip','.rar','.7z' -and $_.LastWriteTime -lt $oldCutoff } |
+$installers = @($bigFiles | Where-Object { $_.Extension -in '.exe','.msi','.iso','.zip','.rar','.7z' -and $_.LastWriteTime -lt $oldCutoff } |
   Sort-Object Length -Descending | Select-Object -First 50)
 
 # Duplicates: same size first, then SHA-256 hash, so identical content only.
 $dupGroups = @()
-$files | Group-Object Length | Where-Object { $_.Count -gt 1 } | ForEach-Object {
+$bigFiles | Group-Object Length | Where-Object { $_.Count -gt 1 } | ForEach-Object {
   $_.Group | ForEach-Object {
     $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
     if ($h) { [pscustomobject]@{ Hash=$h; Size=$_.Length; Path=$_.FullName } }
@@ -301,6 +302,10 @@ $files | Group-Object Length | Where-Object { $_.Count -gt 1 } | ForEach-Object 
 $dupGroups = @($dupGroups | Sort-Object Wasted -Descending | Select-Object -First 30)
 $dupWasted = ($dupGroups | Measure-Object Wasted -Sum).Sum; if (-not $dupWasted) { $dupWasted = 0 }
 
+$folders = @($files | Group-Object DirectoryName | ForEach-Object {
+  [pscustomobject]@{ Folder=$_.Name; Size=($_.Group | Measure-Object Length -Sum).Sum; Count=$_.Count }
+} | Where-Object { $_.Size -ge 100MB } | Sort-Object Size -Descending | Select-Object -First 15)
+
 Write-Host ''
 Write-Host '--- Deep scan summary ---'
 foreach ($k in $green.Keys) { '  [safe]  {0,-42} {1,10}' -f $k, (Fmt $green[$k]) }
@@ -310,22 +315,62 @@ foreach ($k in $red.Keys)   { '  [never] {0,-42} {1,10}' -f $k, (Fmt $red[$k]) }
 '  [check] {0,-42} {1,10}' -f "Duplicate files wasted space", (Fmt $dupWasted)
 
 $report = Join-Path $env:USERPROFILE 'WinSweep-report.html'
-$rows = { param($items) ($items | ForEach-Object { "<tr><td>$(Esc $_.FullName)</td><td>$(Fmt $_.Length)</td><td>$($_.LastWriteTime.ToString('yyyy-MM-dd'))</td></tr>" }) -join "`n" }
+$greenTotal = ($green.Values | Measure-Object -Sum).Sum; if (-not $greenTotal) { $greenTotal = 0 }
+$yellowTotal = (($largeOld | Measure-Object Length -Sum).Sum); if (-not $yellowTotal) { $yellowTotal = 0 }
+$redTotal = ($red.Values | Measure-Object -Sum).Sum; if (-not $redTotal) { $redTotal = 0 }
+$maxBar = [math]::Max($greenTotal, [math]::Max($yellowTotal, [math]::Max($dupWasted, 1)))
+function Bar($v, $color) { $w = [math]::Max(2, [math]::Round(100 * $v / $maxBar)); "<div class='bar'><div style='width:$w%;background:$color'></div></div>" }
+$rows = { param($items) ($items | ForEach-Object { "<tr><td>$(Esc $_.Name)</td><td class='path'>$(Esc $_.DirectoryName)</td><td class='num'>$(Fmt $_.Length)</td><td>$($_.LastWriteTime.ToString('yyyy-MM-dd'))</td></tr>" }) -join "`n" }
+$empty = "<tr><td colspan='4' class='empty'>Nothing found here. Nice and clean.</td></tr>"
 $html = @"
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>WinSweep Deep Scan</title>
-<style>body{font-family:Segoe UI,Arial;margin:32px;color:#16233a}table{border-collapse:collapse;width:100%;margin:12px 0 28px}td,th{border:1px solid #ccd6e4;padding:6px 10px;text-align:left;font-size:14px}th{background:#eef3fb}.safe{color:#0a7d4f}.check{color:#b26a00}.never{color:#b00020}</style></head><body>
-<h1>WinSweep Deep Scan</h1><p>Desktop and installed programs were excluded. Red items are never deleted.</p>
-<h2 class="safe">Safe to clean</h2><table><tr><th>Category</th><th>Size</th></tr>
-$(($green.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td>$(Fmt $green[$_])</td></tr>" }) -join "`n")</table>
-<h2 class="check">Check first: large old user files</h2><table><tr><th>File</th><th>Size</th><th>Last modified</th></tr>
-$(& $rows $largeOld)</table>
-<h2 class="check">Check first: old installers and archives</h2><table><tr><th>File</th><th>Size</th><th>Last modified</th></tr>
-$(& $rows $installers)</table>
-<h2 class="check">Duplicate files (wasted: $(Fmt $dupWasted))</h2>
-$(($dupGroups | ForEach-Object { "<p><b>$(Fmt $_.Size) x $($_.Count)</b> (wasted $(Fmt $_.Wasted))<br>" + (($_.Paths | ForEach-Object { Esc $_ }) -join '<br>') + '</p>' }) -join "`n")
-<h2 class="never">Never delete from here</h2><table><tr><th>Item</th><th>Size</th></tr>
-$(($red.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td>$(Fmt $red[$_])</td></tr>" }) -join "`n")</table>
-</body></html>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WinSweep Deep Scan Report</title>
+<style>
+*{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#0b1526;color:#e8eef7}
+.wrap{max-width:980px;margin:0 auto;padding:36px 22px 56px}
+h1{margin:0 0 6px;font-size:34px}.sub{color:#9db4d4;margin:0 0 28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:30px}
+.card{background:#13223c;border:1px solid #24365a;border-radius:14px;padding:18px}
+.card .label{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9db4d4}
+.card .value{font-size:30px;font-weight:700;margin:6px 0 10px}
+.bar{height:8px;background:#24365a;border-radius:99px;overflow:hidden}.bar div{height:100%;border-radius:99px}
+section{background:#101e36;border:1px solid #24365a;border-radius:14px;padding:20px 22px;margin-bottom:18px}
+h2{margin:0 0 4px;font-size:20px}.hint{color:#9db4d4;margin:0 0 14px;font-size:14px}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;font-size:14px;border-bottom:1px solid #24365a;vertical-align:top}
+th{color:#9db4d4;font-weight:600}.num{text-align:right;white-space:nowrap;font-weight:600}
+.path{color:#9db4d4;word-break:break-all}.empty{color:#9db4d4;text-align:center;padding:18px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
+.g{background:#34d399}.y{background:#fbbf24}.r{background:#f87171}.b{background:#60a5fa}
+footer{color:#7d93b5;font-size:13px;text-align:center;margin-top:26px}
+@media(max-width:640px){.path{display:none}}
+</style></head><body><div class="wrap">
+<h1>🧹 WinSweep Deep Scan</h1>
+<p class="sub">Generated $(Get-Date -Format 'yyyy-MM-dd HH:mm') · Desktop and installed programs excluded · Red items are never deleted</p>
+<div class="cards">
+<div class="card"><div class="label">🟢 Safe to clean</div><div class="value">$(Fmt $greenTotal)</div>$(Bar $greenTotal '#34d399')</div>
+<div class="card"><div class="label">🟡 Check first</div><div class="value">$(Fmt $yellowTotal)</div>$(Bar $yellowTotal '#fbbf24')</div>
+<div class="card"><div class="label">🔵 Duplicate waste</div><div class="value">$(Fmt $dupWasted)</div>$(Bar $dupWasted '#60a5fa')</div>
+<div class="card"><div class="label">🔴 Never delete</div><div class="value">$(Fmt $redTotal)</div>$(Bar $redTotal '#f87171')</div>
+</div>
+<section><h2><span class="dot g"></span>Safe to clean</h2><p class="hint">Cache and logs. They rebuild themselves when needed.</p>
+<table><tr><th>Category</th><th class="num">Size</th></tr>
+$(($green.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td class='num'>$(Fmt $green[$_])</td></tr>" }) -join "`n")</table></section>
+<section><h2><span class="dot b"></span>Largest folders</h2><p class="hint">Your biggest folders (100 MB and up), so you can see where the space actually lives.</p>
+<table><tr><th>Folder</th><th class="num">Files</th><th class="num">Size</th></tr>
+$(if ($folders.Count) { ($folders | ForEach-Object { "<tr><td class='path'>$(Esc $_.Folder)</td><td class='num'>$($_.Count)</td><td class='num'>$(Fmt $_.Size)</td></tr>" }) -join "`n" } else { $empty })</table></section>
+<section><h2><span class="dot y"></span>Check first: large old files</h2><p class="hint">50 MB and up, untouched for 90+ days. Your files, your call.</p>
+<table><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>Last modified</th></tr>
+$(if ($largeOld.Count) { & $rows $largeOld } else { $empty })</table></section>
+<section><h2><span class="dot y"></span>Check first: old installers and archives</h2><p class="hint">Setup files and archives untouched for 90+ days.</p>
+<table><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>Last modified</th></tr>
+$(if ($installers.Count) { & $rows $installers } else { $empty })</table></section>
+<section><h2><span class="dot b"></span>Duplicate files</h2><p class="hint">Identical content by SHA-256 hash. Wasted space: <b>$(Fmt $dupWasted)</b></p>
+$(if ($dupGroups.Count) { ($dupGroups | ForEach-Object { "<p><b>$(Fmt $_.Size) × $($_.Count)</b> (wasted $(Fmt $_.Wasted))<br><span class='path'>" + (($_.Paths | ForEach-Object { Esc $_ }) -join '<br>') + '</span></p>' }) -join "`n" } else { "<p class='empty'>No duplicates found. Nice and clean.</p>" })</section>
+<section><h2><span class="dot r"></span>Never delete from here</h2><p class="hint">System files and drivers. Shown so you know where the space is, never touched.</p>
+<table><tr><th>Item</th><th class="num">Size</th></tr>
+$(($red.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td class='num'>$(Fmt $red[$_])</td></tr>" }) -join "`n")</table></section>
+<footer>WinSweep · free and open source · github.com/MohamedAshraf366/WinSweep</footer>
+</div></body></html>
 "@
 Set-Content -LiteralPath $report -Value $html -Encoding UTF8
 Write-Host "  Full report: $report"
