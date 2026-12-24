@@ -8,7 +8,7 @@ Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: do
 
 **[Download WinSweep.bat](https://raw.githubusercontent.com/MohamedAshraf366/WinSweep/main/WinSweep.bat)** — right-click the link and choose **Save link as...**, save it to your Desktop, then double-click it. That's it: no installer, no extraction, no other files needed.
 
-Prefer a ZIP? Get the ready-made package from the **[latest release](https://github.com/MohamedAshraf366/WinSweep/releases/latest)** (`WinSweep-v1.5.zip`), extract it anywhere except a Temp folder, and run `WinSweep.bat`.
+Prefer a ZIP? Get the ready-made package from the **[latest release](https://github.com/MohamedAshraf366/WinSweep/releases/latest)** (`WinSweep-v1.6.zip`), extract it anywhere except a Temp folder, and run `WinSweep.bat`.
 
 > Windows SmartScreen may warn about an unrecognized app because the script isn't code-signed. If you downloaded it from this repository, choose **More info → Run anyway**. You can also open the file in Notepad first and read every line — it's plain Batch + PowerShell.
 
@@ -24,7 +24,7 @@ Prefer a ZIP? Get the ready-made package from the **[latest release](https://git
 - ✅ Preview scan: see the size of every category before anything is deleted
 - ✅ Optional restore point before cleaning, and a log file of what was done
 - ✅ Clears thumbnail, icon and DirectX shader cache
-- ✅ Deep scan (v1.5): finds unused files eating your C: drive — app/developer caches, Windows logs, large old user files, old installers/archives, and duplicate files by SHA-256 hash — writes an HTML report, then asks in the same run: clean GREEN (safe cache/logs) yes/no, pick YELLOW files by number, delete duplicate copies keeping the newest yes/no. RED system items are shown but never deleted. Excludes your Desktop and installed programs
+- ✅ Deep scan (v1.6): finds unused files eating your C: drive — app/developer caches, Windows logs, large old user files, old installers/archives, and duplicate files by SHA-256 hash — writes an HTML report, then asks in the same run: clean GREEN (safe cache/logs) yes/no, pick YELLOW files by number, delete duplicate copies keeping the newest yes/no. RED system items are shown but never deleted. Excludes your Desktop and installed programs
 
 ## 🛡️ Built with safety in mind
 
