@@ -1,0 +1,60 @@
+# 🧹 WinSweep
+
+A simple Windows cleanup tool in a single script. If your C: drive keeps filling up with files you don't need, WinSweep cleans them up — and asks before it touches anything risky.
+
+Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: download `WinSweep.bat`, put it on your Desktop, and run it.
+
+## ✨ Features
+
+- ✅ Cleans user and Windows temporary files
+- ✅ Clears Chrome, Edge, Brave and Firefox cache — without touching passwords or history
+- ✅ Removes old Windows Update downloads, error reports and crash dumps
+- ✅ Empties the Recycle Bin, only after asking you
+- ✅ Optional deep cleanup of old update components (DISM component cleanup)
+- ✅ Lists startup programs that aren't running and lets you choose which to disable
+- ✅ Shows how much disk space you gained
+
+## 🛡️ Built with safety in mind
+
+- Asks before it starts cleaning
+- Keeps your documents and downloads untouched
+- Skips Windows Update cleanup when a restart is pending
+- Recycle Bin and deep cleanup are separate yes/no choices
+- Startup changes can be undone any time from Task Manager → Startup
+- Refuses to run from inside the Temp folder, so it can't delete itself
+
+## ⚙️ How to use
+
+1. Download [`WinSweep.bat`](WinSweep.bat) and save it somewhere safe, like your Desktop (not in a Temp folder).
+2. Double-click it. It will ask for administrator rights — Windows temp files, update downloads and crash dumps need them.
+3. Answer the prompts: start cleaning, empty the Recycle Bin, run deep cleanup, and pick any startup programs to disable.
+4. At the end it reports how much free space you gained.
+
+> **Tip:** close your browsers before running, so their cache files aren't locked. Anything still in use is simply skipped.
+
+## What exactly does it delete?
+
+| Step | Location |
+| --- | --- |
+| User temp | `%LOCALAPPDATA%\Temp` |
+| Windows temp | `%SystemRoot%\Temp` |
+| Browser cache | `Cache`, `Code Cache` and `GPUCache` in every Chrome / Edge / Brave profile; `cache2` in every Firefox profile; Windows `INetCache` |
+| Windows Update | `%SystemRoot%\SoftwareDistribution\Download` plus the Delivery Optimization cache (skipped if a restart is pending) |
+| Error reports & dumps | Windows Error Reporting archive/queue, `%LOCALAPPDATA%\CrashDumps`, `%SystemRoot%\Minidump` |
+| Recycle Bin | Only if you answer yes |
+| Deep cleanup | `DISM /Online /Cleanup-Image /StartComponentCleanup`, only if you answer yes |
+| Startup programs | Nothing is deleted — selected programs are marked disabled in `StartupApproved`, exactly like Task Manager does |
+
+Folders themselves are kept; only their contents are removed. Locked or in-use files are skipped silently.
+
+## Requirements
+
+- Windows 10 or 11
+- Administrator rights (the script requests them itself)
+- PowerShell (included with Windows)
+
+## License
+
+[MIT](LICENSE) — free to use, modify and share.
+
+Built by [Mohamed Ashraf](https://github.com/MohamedAshraf366). Feedback and improvements welcome — open an issue or a pull request.

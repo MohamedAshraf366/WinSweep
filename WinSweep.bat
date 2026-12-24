@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "SELF=%~f0"
-title WinSweep - by iTHiTech
+title WinSweep
 color 0a
 
 rem === Do not run from inside Temp (the script would delete itself) ===
@@ -33,7 +33,7 @@ if not defined SystemRoot exit /b 1
 if not defined ProgramData exit /b 1
 
 echo ========================================
-echo   WINSWEEP - by iTHiTech
+echo   WINSWEEP
 echo ========================================
 echo.
 echo This will delete temporary files and browser cache.
@@ -94,7 +94,7 @@ powershell -NoProfile -Command "iex ((Get-Content -Raw $env:SELF) -split ('#PS'+
 echo.
 echo ========================================
 for /f "usebackq delims=" %%A in (`powershell -NoProfile -Command "[math]::Round(((Get-PSDrive $env:SystemDrive[0]).Free - [double]$env:BEFORE) / 1MB)"`) do echo Done! Free space gained: %%A MB
-echo Thanks for using iTHiTech Cleaner
+echo Thanks for using WinSweep
 echo ========================================
 pause
 exit /b
