@@ -8,7 +8,7 @@ Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: do
 
 **[Download WinSweep.bat](https://raw.githubusercontent.com/MohamedAshraf366/WinSweep/main/WinSweep.bat)** — right-click the link and choose **Save link as...**, save it to your Desktop, then double-click it. That's it: no installer, no extraction, no other files needed.
 
-Prefer a ZIP? Get the ready-made package from the **[latest release](https://github.com/MohamedAshraf366/WinSweep/releases/latest)** (`WinSweep-v1.2.zip`), extract it anywhere except a Temp folder, and run `WinSweep.bat`.
+Prefer a ZIP? Get the ready-made package from the **[latest release](https://github.com/MohamedAshraf366/WinSweep/releases/latest)** (`WinSweep-v1.3.zip`), extract it anywhere except a Temp folder, and run `WinSweep.bat`.
 
 > Windows SmartScreen may warn about an unrecognized app because the script isn't code-signed. If you downloaded it from this repository, choose **More info → Run anyway**. You can also open the file in Notepad first and read every line — it's plain Batch + PowerShell.
 
@@ -24,7 +24,7 @@ Prefer a ZIP? Get the ready-made package from the **[latest release](https://git
 - ✅ Preview scan: see the size of every category before anything is deleted
 - ✅ Optional restore point before cleaning, and a log file of what was done
 - ✅ Clears thumbnail, icon and DirectX shader cache
-- ✅ Deep scan (v1.2, report only): finds unused files eating your C: drive — app/developer caches, Windows logs, large old user files, old installers/archives, and duplicate files by SHA-256 hash — and writes an HTML report. It deletes nothing, and excludes your Desktop and installed programs
+- ✅ Deep scan (v1.3): finds unused files eating your C: drive — app/developer caches, Windows logs, large old user files, old installers/archives, and duplicate files by SHA-256 hash — writes an HTML report, then asks in the same run: clean GREEN (safe cache/logs) yes/no, pick YELLOW files by number, delete duplicate copies keeping the newest yes/no. RED system items are shown but never deleted. Excludes your Desktop and installed programs
 
 ## 🛡️ Built with safety in mind
 
@@ -39,7 +39,7 @@ Prefer a ZIP? Get the ready-made package from the **[latest release](https://git
 
 1. Download `WinSweep.bat` using the one-click link above and save it somewhere safe, like your Desktop (not in a Temp folder).
 2. Double-click it. It will ask for administrator rights — Windows temp files, update downloads and crash dumps need them.
-3. Review the preview scan. You can first run the optional deep scan, which only writes a report (`%USERPROFILE%\WinSweep-report.html`) and deletes nothing. Then answer the prompts: start cleaning, create a restore point, empty the Recycle Bin, run deep cleanup, and pick any startup programs to disable.
+3. Review the preview scan. You can first run the optional deep scan: it writes a report (`%USERPROFILE%\WinSweep-report.html`), then asks whether to clean the GREEN safe cache/logs, which YELLOW files to delete (by number), and whether to delete duplicate copies keeping the newest. Then answer the prompts: start cleaning, create a restore point, empty the Recycle Bin, run deep cleanup, and pick any startup programs to disable.
 4. At the end it reports how much free space you gained and saves a log to `%USERPROFILE%\WinSweep.log`.
 
 > **Tip:** close your browsers before running, so their cache files aren't locked. Anything still in use is simply skipped.
@@ -56,7 +56,7 @@ Prefer a ZIP? Get the ready-made package from the **[latest release](https://git
 | Thumbnail & shader cache | `thumbcache_*.db` / `iconcache_*.db` in Windows Explorer cache, `%LOCALAPPDATA%\D3DSCache` |
 | Recycle Bin | Only if you answer yes |
 | Deep cleanup | `DISM /Online /Cleanup-Image /StartComponentCleanup`, only if you answer yes |
-| Deep scan | Nothing — it only reports sizes and paths, graded safe / check first / never delete |
+| Deep scan | GREEN cache/logs only if you answer yes; YELLOW files only the numbers you pick; duplicate copies only if you answer yes (newest kept); RED never |
 | Startup programs | Nothing is deleted — selected programs are marked disabled in `StartupApproved`, exactly like Task Manager does |
 
 Folders themselves are kept; only their contents are removed. Locked or in-use files are skipped silently.

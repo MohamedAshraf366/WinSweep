@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "SELF=%~f0"
-set "VERSION=1.2"
+set "VERSION=1.3"
 title WinSweep v%VERSION%
 color 0a
 
@@ -44,7 +44,7 @@ echo Scanning what can be cleaned...
 echo.
 powershell -NoProfile -Command "iex (((Get-Content -Raw $env:SELF) -split ('#PS'+'_PREVIEW#'))[1] -split ('#PS'+'_DEEP#'))[0]"
 echo.
-choice /c YN /m "Run deep scan first (report only, deletes nothing)"
+choice /c YN /m "Run deep scan first (you choose what to clean after)"
 if not errorlevel 2 (
     echo Deep scanning unused and duplicate files, this can take a few minutes...
     powershell -NoProfile -Command "iex (((Get-Content -Raw $env:SELF) -split ('#PS'+'_DEEP#'))[1] -split ('#PS'+'_START#'))[0]"
@@ -238,7 +238,7 @@ foreach ($name in $items.Keys) {
 Write-Host '  Recycle Bin and deep cleanup are asked about separately.'
 
 #PS_DEEP#
-# Deep scan: report only. Nothing in this block deletes or moves files.
+# Deep scan: report first, then the user chooses green/yellow. Red is never deleted.
 $ErrorActionPreference = 'SilentlyContinue'
 function Fmt($b) { if (-not $b) { $b = 0 }; if ($b -ge 1GB) { '{0:N2} GB' -f ($b/1GB) } elseif ($b -ge 1MB) { '{0:N1} MB' -f ($b/1MB) } else { '{0:N0} KB' -f ($b/1KB) } }
 function Esc($t) { [System.Net.WebUtility]::HtmlEncode([string]$t) }
@@ -261,7 +261,6 @@ $green = [ordered]@{
   'Windows logs (CBS/DISM/Panther)' = DirSize @(
     "$env:SystemRoot\Logs\CBS", "$env:SystemRoot\Logs\DISM", "$env:SystemRoot\Panther")
   'Delivery Optimization cache' = DirSize "$env:SystemRoot\SoftwareDistribution\DeliveryOptimization"
-  'Font and icon cache' = DirSize "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
 }
 
 # RED: report only, never delete from here.
@@ -303,7 +302,7 @@ $dupGroups = @($dupGroups | Sort-Object Wasted -Descending | Select-Object -Firs
 $dupWasted = ($dupGroups | Measure-Object Wasted -Sum).Sum; if (-not $dupWasted) { $dupWasted = 0 }
 
 Write-Host ''
-Write-Host '--- Deep scan summary (report only) ---'
+Write-Host '--- Deep scan summary ---'
 foreach ($k in $green.Keys) { '  [safe]  {0,-42} {1,10}' -f $k, (Fmt $green[$k]) }
 foreach ($k in $red.Keys)   { '  [never] {0,-42} {1,10}' -f $k, (Fmt $red[$k]) }
 '  [check] {0,-42} {1,10}' -f "Large old user files (top $($largeOld.Count))", (Fmt (($largeOld | Measure-Object Length -Sum).Sum))
@@ -315,7 +314,7 @@ $rows = { param($items) ($items | ForEach-Object { "<tr><td>$(Esc $_.FullName)</
 $html = @"
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>WinSweep Deep Scan</title>
 <style>body{font-family:Segoe UI,Arial;margin:32px;color:#16233a}table{border-collapse:collapse;width:100%;margin:12px 0 28px}td,th{border:1px solid #ccd6e4;padding:6px 10px;text-align:left;font-size:14px}th{background:#eef3fb}.safe{color:#0a7d4f}.check{color:#b26a00}.never{color:#b00020}</style></head><body>
-<h1>WinSweep Deep Scan</h1><p>Report only: nothing was deleted. Desktop and installed programs were excluded.</p>
+<h1>WinSweep Deep Scan</h1><p>Desktop and installed programs were excluded. Red items are never deleted.</p>
 <h2 class="safe">Safe to clean</h2><table><tr><th>Category</th><th>Size</th></tr>
 $(($green.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td>$(Fmt $green[$_])</td></tr>" }) -join "`n")</table>
 <h2 class="check">Check first: large old user files</h2><table><tr><th>File</th><th>Size</th><th>Last modified</th></tr>
@@ -332,6 +331,62 @@ Set-Content -LiteralPath $report -Value $html -Encoding UTF8
 Write-Host "  Full report: $report"
 $a = Read-Host 'Open the report now? (Y/N)'
 if ($a -eq 'Y') { Start-Process $report }
+
+# GREEN choice
+$greenPaths = @(
+  "$env:APPDATA\Microsoft\Teams\Cache", "$env:APPDATA\Slack\Cache",
+  "$env:APPDATA\discord\Cache", "$env:APPDATA\Code\Cache", "$env:APPDATA\Code\CachedData",
+  "$env:LOCALAPPDATA\npm-cache", "$env:LOCALAPPDATA\pip\cache",
+  "$env:USERPROFILE\.nuget\packages", "$env:USERPROFILE\.gradle\caches",
+  "$env:SystemRoot\Logs\CBS", "$env:SystemRoot\Logs\DISM", "$env:SystemRoot\Panther")
+$greenTotal = ($green.Values | Measure-Object -Sum).Sum
+$a = Read-Host "Clean GREEN safe cache/logs ($(Fmt $greenTotal))? (Y/N)"
+if ($a -eq 'Y') {
+  foreach ($p in $greenPaths) {
+    if (Test-Path -LiteralPath $p) {
+      Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
+  Delete-DeliveryOptimizationCache -Force -ErrorAction SilentlyContinue
+  Write-Host 'GREEN cleaned. Locked/in-use files were skipped.'
+} else { Write-Host 'GREEN skipped.' }
+
+# YELLOW choice: numbered list, user picks
+$yellow = @(@($largeOld) + @($installers) | Sort-Object FullName -Unique | Sort-Object Length -Descending)
+if ($yellow.Count -gt 0) {
+  Write-Host ''
+  Write-Host 'YELLOW files (your files - only deleted if you pick them):'
+  for ($n = 0; $n -lt $yellow.Count; $n++) {
+    Write-Host (" {0}. {1,10}  {2}" -f ($n + 1), (Fmt $yellow[$n].Length), $yellow[$n].FullName)
+  }
+  $a = Read-Host 'Numbers to delete (example: 1,3), A = all, Enter = skip'
+  if ($a -eq 'A') { $pick = $yellow }
+  elseif ($a) {
+    $nums = $a -split '[, ]+'
+    $pick = @(for ($n = 0; $n -lt $yellow.Count; $n++) { if ($nums -contains "$($n + 1)") { $yellow[$n] } })
+  } else { $pick = @() }
+  foreach ($f in $pick) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue }
+  if ($pick.Count -gt 0) { Write-Host "Deleted $($pick.Count) YELLOW file(s)." } else { Write-Host 'YELLOW skipped.' }
+}
+
+# Duplicates choice: keep the newest copy in each group
+if ($dupGroups.Count -gt 0) {
+  $a = Read-Host "Delete duplicate copies, keeping the newest of each ($(Fmt $dupWasted) wasted)? (Y/N)"
+  if ($a -eq 'Y') {
+    $removed = 0
+    foreach ($g in $dupGroups) {
+      $copies = @($g.Paths | ForEach-Object { Get-Item -LiteralPath $_ -ErrorAction SilentlyContinue } |
+        Sort-Object LastWriteTime -Descending)
+      foreach ($c in ($copies | Select-Object -Skip 1)) {
+        Remove-Item -LiteralPath $c.FullName -Force -ErrorAction SilentlyContinue; $removed++
+      }
+    }
+    Write-Host "Deleted $removed duplicate copie(s), newest kept."
+  } else { Write-Host 'Duplicates skipped.' }
+}
+
+Write-Host 'RED items were not touched (system files/drivers).'
 
 #PS_START#
 $running = (Get-Process).ProcessName
