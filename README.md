@@ -4,6 +4,14 @@ A simple Windows cleanup tool in a single script. If your C: drive keeps filling
 
 Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: download `WinSweep.bat`, put it on your Desktop, and run it.
 
+## ⬇️ Download (one click, no setup)
+
+**[Download WinSweep.bat](https://raw.githubusercontent.com/MohamedAshraf366/WinSweep/main/WinSweep.bat)** — right-click the link and choose **Save link as...**, save it to your Desktop, then double-click it. That's it: no installer, no extraction, no other files needed.
+
+Prefer a ZIP? Get the ready-made package from the **[latest release](https://github.com/MohamedAshraf366/WinSweep/releases/latest)** (`WinSweep-v1.1.zip`), extract it anywhere except a Temp folder, and run `WinSweep.bat`.
+
+> Windows SmartScreen may warn about an unrecognized app because the script isn't code-signed. If you downloaded it from this repository, choose **More info → Run anyway**. You can also open the file in Notepad first and read every line — it's plain Batch + PowerShell.
+
 ## ✨ Features
 
 - ✅ Cleans user and Windows temporary files
@@ -28,7 +36,7 @@ Built with Batch and PowerShell. Works on Windows 10 and 11. No installation: do
 
 ## ⚙️ How to use
 
-1. Download [`WinSweep.bat`](WinSweep.bat) and save it somewhere safe, like your Desktop (not in a Temp folder).
+1. Download `WinSweep.bat` using the one-click link above and save it somewhere safe, like your Desktop (not in a Temp folder).
 2. Double-click it. It will ask for administrator rights — Windows temp files, update downloads and crash dumps need them.
 3. Review the preview scan, then answer the prompts: start cleaning, create a restore point, empty the Recycle Bin, run deep cleanup, and pick any startup programs to disable.
 4. At the end it reports how much free space you gained and saves a log to `%USERPROFILE%\WinSweep.log`.
