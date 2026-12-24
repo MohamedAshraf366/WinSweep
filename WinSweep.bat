@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "SELF=%~f0"
-set "VERSION=1.4"
+set "VERSION=1.5"
 title WinSweep v%VERSION%
 color 0a
 
@@ -326,23 +326,30 @@ $html = @"
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WinSweep Deep Scan Report</title>
 <style>
-*{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#0b1526;color:#e8eef7}
-.wrap{max-width:980px;margin:0 auto;padding:36px 22px 56px}
-h1{margin:0 0 6px;font-size:34px}.sub{color:#9db4d4;margin:0 0 28px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:30px}
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,Arial,sans-serif;margin:0;background:#0b1526;color:#e8eef7;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:40px 22px 56px}
+h1{margin:0 0 8px;font-size:34px;line-height:1.2;letter-spacing:-.01em}
+.sub{color:#9db4d4;margin:0 0 30px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
 .card{background:#13223c;border:1px solid #24365a;border-radius:14px;padding:18px}
-.card .label{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9db4d4}
-.card .value{font-size:30px;font-weight:700;margin:6px 0 10px}
+.card .label{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:#9db4d4;white-space:nowrap}
+.card .value{font-size:30px;font-weight:700;line-height:1.25;margin:8px 0 12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{height:8px;background:#24365a;border-radius:99px;overflow:hidden}.bar div{height:100%;border-radius:99px}
-section{background:#101e36;border:1px solid #24365a;border-radius:14px;padding:20px 22px;margin-bottom:18px}
-h2{margin:0 0 4px;font-size:20px}.hint{color:#9db4d4;margin:0 0 14px;font-size:14px}
-table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;font-size:14px;border-bottom:1px solid #24365a;vertical-align:top}
-th{color:#9db4d4;font-weight:600}.num{text-align:right;white-space:nowrap;font-weight:600}
-.path{color:#9db4d4;word-break:break-all}.empty{color:#9db4d4;text-align:center;padding:18px}
-.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
+section{background:#101e36;border:1px solid #24365a;border-radius:14px;padding:22px;margin-bottom:16px}
+h2{margin:0 0 6px;font-size:19px;line-height:1.35;display:flex;align-items:center;gap:10px}
+.hint{color:#9db4d4;margin:0 0 16px;font-size:14px}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{padding:9px 10px;text-align:left;font-size:14px;border-bottom:1px solid #24365a;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th{color:#9db4d4;font-weight:600;font-size:12px;letter-spacing:.07em;text-transform:uppercase}
+tbody tr:last-child td{border-bottom:none}
+.num{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.path{color:#9db4d4;font-family:Consolas,'Courier New',monospace;font-size:13px}
+.empty{color:#9db4d4;text-align:center;padding:20px}
+.dot{flex:0 0 auto;width:11px;height:11px;border-radius:50%}
 .g{background:#34d399}.y{background:#fbbf24}.r{background:#f87171}.b{background:#60a5fa}
-footer{color:#7d93b5;font-size:13px;text-align:center;margin-top:26px}
-@media(max-width:640px){.path{display:none}}
+footer{color:#7d93b5;font-size:13px;text-align:center;margin-top:28px}
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.path{display:none}h1{font-size:28px}}
 </style></head><body><div class="wrap">
 <h1>🧹 WinSweep Deep Scan</h1>
 <p class="sub">Generated $(Get-Date -Format 'yyyy-MM-dd HH:mm') · Desktop and installed programs excluded · Red items are never deleted</p>
@@ -353,21 +360,21 @@ footer{color:#7d93b5;font-size:13px;text-align:center;margin-top:26px}
 <div class="card"><div class="label">🔴 Never delete</div><div class="value">$(Fmt $redTotal)</div>$(Bar $redTotal '#f87171')</div>
 </div>
 <section><h2><span class="dot g"></span>Safe to clean</h2><p class="hint">Cache and logs. They rebuild themselves when needed.</p>
-<table><tr><th>Category</th><th class="num">Size</th></tr>
+<table><colgroup><col style='width:75%'><col style='width:25%'></colgroup><tr><th>Category</th><th class="num">Size</th></tr>
 $(($green.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td class='num'>$(Fmt $green[$_])</td></tr>" }) -join "`n")</table></section>
 <section><h2><span class="dot b"></span>Largest folders</h2><p class="hint">Your biggest folders (100 MB and up), so you can see where the space actually lives.</p>
-<table><tr><th>Folder</th><th class="num">Files</th><th class="num">Size</th></tr>
+<table><colgroup><col style='width:64%'><col style='width:14%'><col style='width:22%'></colgroup><tr><th>Folder</th><th class="num">Files</th><th class="num">Size</th></tr>
 $(if ($folders.Count) { ($folders | ForEach-Object { "<tr><td class='path'>$(Esc $_.Folder)</td><td class='num'>$($_.Count)</td><td class='num'>$(Fmt $_.Size)</td></tr>" }) -join "`n" } else { $empty })</table></section>
 <section><h2><span class="dot y"></span>Check first: large old files</h2><p class="hint">50 MB and up, untouched for 90+ days. Your files, your call.</p>
-<table><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>Last modified</th></tr>
+<table><colgroup><col style='width:34%'><col style='width:34%'><col style='width:14%'><col style='width:18%'></colgroup><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>Last modified</th></tr>
 $(if ($largeOld.Count) { & $rows $largeOld } else { $empty })</table></section>
 <section><h2><span class="dot y"></span>Check first: old installers and archives</h2><p class="hint">Setup files and archives untouched for 90+ days.</p>
-<table><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>Last modified</th></tr>
+<table><colgroup><col style='width:34%'><col style='width:34%'><col style='width:14%'><col style='width:18%'></colgroup><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>Last modified</th></tr>
 $(if ($installers.Count) { & $rows $installers } else { $empty })</table></section>
 <section><h2><span class="dot b"></span>Duplicate files</h2><p class="hint">Identical content by SHA-256 hash. Wasted space: <b>$(Fmt $dupWasted)</b></p>
 $(if ($dupGroups.Count) { ($dupGroups | ForEach-Object { "<p><b>$(Fmt $_.Size) × $($_.Count)</b> (wasted $(Fmt $_.Wasted))<br><span class='path'>" + (($_.Paths | ForEach-Object { Esc $_ }) -join '<br>') + '</span></p>' }) -join "`n" } else { "<p class='empty'>No duplicates found. Nice and clean.</p>" })</section>
 <section><h2><span class="dot r"></span>Never delete from here</h2><p class="hint">System files and drivers. Shown so you know where the space is, never touched.</p>
-<table><tr><th>Item</th><th class="num">Size</th></tr>
+<table><colgroup><col style='width:75%'><col style='width:25%'></colgroup><tr><th>Item</th><th class="num">Size</th></tr>
 $(($red.Keys | ForEach-Object { "<tr><td>$(Esc $_)</td><td class='num'>$(Fmt $red[$_])</td></tr>" }) -join "`n")</table></section>
 <footer>WinSweep · free and open source · github.com/MohamedAshraf366/WinSweep</footer>
 </div></body></html>
